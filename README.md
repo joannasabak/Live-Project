@@ -67,7 +67,7 @@ My first task was to get familiar with the project. I worked on improving the ho
 
 I then restyled the navbars and gave the home page an asymmetrical card layout.
 
-<!-- TODO: screenshot of the home page -->
+![Restyled home page](images/home-page.png)
 
 ### RentalHistory Model and CRUD Pages
 
@@ -125,7 +125,7 @@ $(function () {
 
 I also brought the labels and buttons in line with the home page typography: uppercase, letter-spaced Oswald instead of a faked bold.
 
-<!-- TODO: GIF of the label switching -->
+![Label switching from Notes to Damages Incurred](images/rentalhistory-label-switch.gif)
 
 ### RentalHistory Index Table
 
@@ -149,7 +149,7 @@ Getting the ellipsis to work inside a flex row took some research. The text only
 
 I also ran into CSS specificity. My rule to remove the header border did nothing, because Bootstrap's `.table thead th` is more specific than a single class. Using two classes in my selector fixed it, without overriding Bootstrap globally.
 
-<!-- TODO: screenshot of the table -->
+![RentalHistory table](images/rentalhistory-index.png)
 
 ### RentalHistory Index Sorting
 
@@ -227,6 +227,8 @@ $(function () {
 ```
 
 `compareNames` uses `localeCompare` with `sensitivity: 'base'`, so the sorting ignores upper and lower case. Appending existing rows moves them rather than copying them, so the dropdown menus in each row keep working.
+
+![Sorting rental histories by name and damage status](images/rentalhistory-sorting.gif)
 
 ### RentalPhoto Model and CRUD Pages
 
@@ -315,7 +317,7 @@ I restyled the RentalPhoto forms to match the RentalHistory ones. The browser's 
 }
 ```
 
-<!-- TODO: GIF of the focus effect -->
+![Gold focus effect on a form field](images/rentalphoto-focus.gif)
 
 ### RentalPhoto Index Cards
 
@@ -343,7 +345,7 @@ Making the whole card clickable was the tricky part. Wrapping the card in a link
 }
 ```
 
-<!-- TODO: GIF of hovering and clicking a card -->
+![Hovering over and opening a photo card](images/rentalphoto-cards.gif)
 
 ### RentalPhoto Details and Delete Pages
 
@@ -369,7 +371,7 @@ $(function () {
 
     var $grid = $('.rentalphoto-index--grid');
     var $cards = $grid.find('.rentalphoto-index--card');
-    var $noResults = $('.rentalphoto-index--no-results');
+    var $noResults = $('#rentalphoto-no-results')
 
     $searchInput.on('input', function () {
         var searchTerm = $(this).val().toLowerCase();
@@ -392,6 +394,8 @@ $(function () {
 ```
 
 I also considered a server-side version, with a GET form and a LINQ `Where(... Contains ...)` filter in the controller. I chose jQuery because it filters instantly and the list is small. The server version would scale better to a large database.
+
+![Searching rental photos](images/rentalphoto-search.gif)
 
 ### RentalRequest Model and CRUD Pages
 
@@ -607,8 +611,6 @@ The Rentals page became a responsive card grid, with a dark tag for equipment an
 
 ![Rental Request details page](images/rentalrequest-details.png)
 
-
-<!-- TODO: GIF of the search -->
 
 ## Key Learning and Challenges
 
