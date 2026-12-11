@@ -6,7 +6,7 @@
 
 **Tech Stack**: C#, ASP.NET MVC, Entity Framework, SQL Server LocalDB, Razor, HTML/CSS, Bootstrap, JavaScript/jQuery, Git, Azure DevOps, Visual Studio
 
-TheatreCMS3 is a content management system for Theatre Vertigo, a theatre company in Portland. It lets the company manage its productions, blog and rentals through one website. The project is split into areas (Productions, Blog and Rentals), and each developer works on stories inside one area. I worked mainly in the **Rentals** area, building the RentalHistory and RentalPhoto features from the database model through to the finished, styled pages.
+TheatreCMS3 is a content management system for Theatre Vertigo, a theatre company in Portland. It lets the company manage its productions, blog and rentals through one website. The project is split into areas (Productions, Blog and Rentals), and each developer works on stories inside one area. I worked mainly in the **Rentals** area, building the RentalHistory, RentalPhoto, Rental and RentalRequest features from the database model through to the finished, styled pages.
 
 The project ran in two-week sprints using Agile/Scrum. We picked up user stories from an Azure DevOps board, worked on each one in its own feature branch, and had daily stand-ups to share progress and blockers. Every story had to follow the project's style guide: a fixed colour palette, one stylesheet per area, no global Bootstrap overrides, no `<br>` for spacing, and a `.[model]-[page]--[element]` class-naming convention.
 
@@ -25,20 +25,32 @@ The project ran in two-week sprints using Agile/Scrum. We picked up user stories
 - RentalPhoto: a model with full CRUD pages, image upload stored in the database as `byte[]`, and a controller action that serves images back
 - A responsive card grid for rental photos, with a hover overlay for Edit/Delete and cards that link to the Details page
 - A live jQuery search that filters rental photos by name or details
+- Rental: one base model with Equipment and Room child classes stored in a single table, and forms that adapt to the chosen type
+- RentalRequest: a model with time calculations, linked to rentals through a one-to-many relationship with a multi-select
+- An accordion of rental requests, sorted by start date, showing the time left or the time until each rental starts
+- A toggle between current and expired requests, and a survey prompt on the last day of a rental
 
 ## User Stories
 
-1. [Home Page Re-styling](#home-page-restyling)
+1. [Home Page Re-styling](#home-page-re-styling)
 2. [RentalHistory Model and CRUD Pages](#rentalhistory-model-and-crud-pages)
-4. [RentalHistory Create and Edit Styling](#rentalhistory-create-and-edit-styling)
-5. [RentalHistory Index Table](#rentalhistory-index-table)
-6. [RentalHistory Index Sorting](#rentalhistory-index-sorting)
-7. [RentalPhoto Model and CRUD Pages](#rentalphoto-model-and-crud-pages)
-8. [Photo Upload and Retrieval](#photo-upload-and-retrieval)
-9. [RentalPhoto Create and Edit Styling](#rentalphoto-create-and-edit-styling)
-10. [RentalPhoto Index Cards](#rentalphoto-index-cards)
-11. [RentalPhoto Details and Delete Pages](#rentalphoto-details-and-delete-pages)
-12. [RentalPhoto Index Search](#rentalphoto-index-search)
+3. [RentalHistory Create and Edit Styling](#rentalhistory-create-and-edit-styling)
+4. [RentalHistory Index Table](#rentalhistory-index-table)
+5. [RentalHistory Index Sorting](#rentalhistory-index-sorting)
+6. [RentalPhoto Model and CRUD Pages](#rentalphoto-model-and-crud-pages)
+7. [Photo Upload and Retrieval](#photo-upload-and-retrieval)
+8. [RentalPhoto Create and Edit Styling](#rentalphoto-create-and-edit-styling)
+9. [RentalPhoto Index Cards](#rentalphoto-index-cards)
+10. [RentalPhoto Details and Delete Pages](#rentalphoto-details-and-delete-pages)
+11. [RentalPhoto Index Search](#rentalphoto-index-search)
+12. [RentalRequest Model and CRUD Pages](#rentalrequest-model-and-crud-pages)
+13. [Rental Model with Inheritance](#rental-model-with-inheritance)
+14. [RentalRequest Constructor and Time Methods](#rentalrequest-constructor-and-time-methods)
+15. [Linking Rentals to Requests](#linking-rentals-to-requests)
+16. [RentalRequest Index Accordion](#rentalrequest-index-accordion)
+17. [Request Sorting and Expired Toggle](#request-sorting-and-expired-toggle)
+18. [Survey Prompt](#survey-prompt)
+19. [Rental and RentalRequest Page Styling](#rental-and-rentalrequest-page-styling)
 
 ### Home Page Re-styling
 
@@ -339,7 +351,7 @@ I styled the Details and Delete pages to match the rest of the area, and added F
 
 ### RentalPhoto Index Search
 
-The final story was a search bar on the right of the Index page, to find rentals by name or by a word in their details. Rentals that don't match are hidden, and if nothing matches, the whole section is hidden and a message is shown. Details isn't shown on the cards, so each card carries its searchable text in a `data-search` attribute. jQuery then filters the cards as the user types.
+The next story was a search bar on the right of the Index page, to find rentals by name or by a word in their details. Rentals that don't match are hidden, and if nothing matches, the whole section is hidden and a message is shown. Details isn't shown on the cards, so each card carries its searchable text in a `data-search` attribute. jQuery then filters the cards as the user types.
 
 ```cshtml
 <div class="card rentalphoto-index--card"
@@ -381,6 +393,221 @@ $(function () {
 
 I also considered a server-side version, with a GET form and a LINQ `Where(... Contains ...)` filter in the controller. I chose jQuery because it filters instantly and the list is small. The server version would scale better to a large database.
 
+### RentalRequest Model and CRUD Pages
+
+A `RentalRequest` records who wants to rent something, when, and for what project. I created the entity with display names and a required contact person, added its `DbSet` and migration, and scaffolded the controller and CRUD pages.
+
+The scaffolded date fields were plain text boxes. I changed them to `datetime-local` inputs, which give the user a date and time picker.
+
+```cshtml
+@Html.TextBoxFor(model => model.StartTime, "{0:yyyy-MM-ddTHH:mm}",
+    new { @class = "form-control", type = "datetime-local" })
+```
+
+### Rental Model with Inheritance
+
+A rental is either a piece of equipment or a room. Both share a name, a cost and a list of flaws, but each has its own extra fields. I built a `Rental` base class with two child classes:
+
+```csharp
+public class RentalEquipment : Rental
+{
+    public bool ChokingHazard { get; set; }
+    public bool SuffocationHazard { get; set; }
+    public int PurchasePrice { get; set; }
+
+    public override string RentalType
+    {
+        get { return "Equipment"; }
+    }
+}
+```
+
+Entity Framework stores all of them in one `Rentals` table (Table-Per-Hierarchy) and uses a `Discriminator` column to remember which class each row belongs to.
+
+The story asked for one controller and one set of pages for both types. The Create action builds the right class from the chosen type, and a list of allowed fields protects against overposting:
+
+```csharp
+if (rentalType == "Equipment")
+{
+    var equipment = new RentalEquipment();
+    TryUpdateModel(equipment, EquipmentFields);
+    rental = equipment;
+}
+else if (rentalType == "Room")
+{
+    var room = new RentalRoom();
+    TryUpdateModel(room, RoomFields);
+    rental = room;
+}
+```
+
+The fields for each type live in partial views, so the form pages share one pair and the display pages share another. On the Create page, jQuery shows only the fields for the selected type.
+
+```javascript
+function showTypeFields() {
+    var type = $type.val();
+    $equipment.toggle(type === 'Equipment');
+    $room.toggle(type === 'Room');
+}
+
+showTypeFields();                    //on page load
+$type.on('change', showTypeFields);  //when user picks a type
+```
+
+![Create Rental form switching between Equipment and Room fields](images/rental-create-type-switch.gif)
+
+### RentalRequest Constructor and Time Methods
+
+I added a constructor that records when the request was made, and methods that calculate how long the rental lasts and how much time is left.
+
+```csharp
+public RentalRequest()
+{
+    RequestedTime = DateTime.Now;
+    Rentals = new List<Rental>();
+}
+
+public TimeSpan GetRentalDuration()
+{
+    return EndTime - StartTime;
+}
+
+public TimeSpan GetTimeRemaining()
+{
+    return EndTime - DateTime.Now;
+}
+```
+
+The constructor had a side effect. MVC also calls it when it builds a model from a submitted form, so the scaffolded Edit action would have reset `RequestedTime` on every save. I changed Edit to load the existing record and update only the fields the user is allowed to change:
+
+```csharp
+RentalRequest rentalRequest = db.RentalRequests.Find(id);
+
+string[] editableFields = { "ContactPerson", "Company", "StartTime", "EndTime",
+                            "ProjectInfo", "RentalCode", "Accepted", "ContractSigned" };
+
+if (TryUpdateModel(rentalRequest, editableFields))
+{
+    db.SaveChanges();
+}
+```
+
+### Linking Rentals to Requests
+
+One request can include many rentals, and a rental can belong to one request or none. I added a nullable foreign key to `Rental` and a list of rentals to `RentalRequest`.
+
+```csharp
+// Rental.cs
+public int? RentalRequestId { get; set; }                  // null = not on a request
+public virtual RentalRequest RentalRequest { get; set; }
+
+// RentalRequest.cs
+public virtual List<Rental> Rentals { get; set; }
+```
+
+The Create and Edit pages have a multi-select that only offers rentals that are still free, plus the ones already on the request being edited. The controller checks this again when saving, in case a rental was taken in the meantime.
+
+```csharp
+var available = db.Rentals
+    .Where(r => r.RentalRequestId == null || r.RentalRequestId == rentalRequestId)
+    .ToList()
+    .Select(r => new { r.RentalId, Text = r.RentalName + " (" + r.RentalType + ")" });
+
+ViewBag.RentalOptions = new MultiSelectList(available, "RentalId", "Text", selectedIds);
+```
+
+Deleting a request must not delete its rentals, so they are unlinked first:
+
+```csharp
+rentalRequest.Rentals.Clear();          // sets each rental's RentalRequestId to NULL
+db.RentalRequests.Remove(rentalRequest);
+db.SaveChanges();
+```
+
+Rentals that are already on a request are greyed out on the Rentals page. The Details and Delete pages of each model show the records they are linked to.
+
+![Choosing several rentals on the Edit Rental Request page](images/rentalrequest-multiselect.png)
+
+### RentalRequest Index Accordion
+
+I replaced the scaffolded table with a Bootstrap accordion. Each bar shows the company, the contact person and the time left, the time until the rental starts, or "Rental ended". Clicking a bar opens a panel with the full details, and only one panel can be open at a time.
+
+```cshtml
+@if (DateTime.Now < item.StartTime)
+{
+    <text>Starts in @ShowTimeSpan(item.GetTimeUntilStart())</text>
+}
+else if (DateTime.Now < item.EndTime)
+{
+    <text>@ShowTimeSpan(item.GetTimeRemaining()) left</text>
+}
+else
+{
+    <text>Rental ended</text>
+}
+```
+
+`ShowTimeSpan` is a small Razor helper that writes the time as days, hours and minutes, with the correct singular or plural.
+
+![Opening and closing rental request panels](images/rentalrequest-accordion.gif)
+
+### Request Sorting and Expired Toggle
+
+Requests are sorted in the controller with the earliest start date first. `Include` loads each request's rentals in the same query, instead of running an extra query per request.
+
+```csharp
+var rentalRequests = db.RentalRequests
+    .Include(r => r.Rentals)
+    .OrderBy(r => r.StartTime)
+    .ToList();
+```
+
+A request expires one week after its end time. Expired requests are hidden when the page loads, and a button switches between the current and expired lists without reloading.
+
+```javascript
+$items.each(function () {
+    var isExpired = $(this).data('expired') === true;
+    var show = (isExpired === showingExpired);
+
+    $(this).toggleClass('d-none', !show);
+    if (show) {
+        shown++;
+    }
+});
+```
+
+jQuery's `.show()` can't override Bootstrap's `d-none` class, because `d-none` uses `!important`. Adding and removing the class itself solved that. Each list also has its own message for when it's empty.
+
+![Switching between current and expired requests](images/rentalrequest-expired-toggle.gif)
+
+### Survey Prompt
+
+On the last day of a rental, its bar shows a "Take Survey" button and an "Ignore Survey" link. My first idea was to put everything in one model method, but the app has to remember the user's choice. I split the work instead: a stored `IgnoreSurveyPrompt` property, a model method that decides whether to show the prompt, and a controller action that saves the choice.
+
+```csharp
+public bool ShowSurveyPrompt()
+{
+    return !IgnoreSurveyPrompt && DateTime.Today == EndTime.Date;
+}
+```
+
+The method compares dates only. `DateTime.Now == EndTime` would almost never be true, because it compares down to a fraction of a second.
+
+"Ignore Survey" looks like a link but submits a small form, because it changes data and should be a POST request with an anti-forgery token. If nobody has answered a week after the rental ends, the Index action turns the prompt off automatically. The Survey model belongs to a later story, so the "Take Survey" button is a placeholder for now.
+
+![Survey prompt on the last day of a rental](images/rentalrequest-survey-prompt.png)
+
+### Rental and RentalRequest Page Styling
+
+I styled the new pages to match RentalHistory and RentalPhoto. Most of it reuses classes I had already written for the form cards, details cards, buttons and menus, so only a few new rules were needed.
+
+The Rentals page became a responsive card grid, with a dark tag for equipment and a gold one for rooms.
+
+![Rentals page with equipment, room and reserved cards](images/rental-index.png)
+
+![Rental Request details page](images/rentalrequest-details.png)
+
+
 <!-- TODO: GIF of the search -->
 
 ## Key Learning and Challenges
@@ -388,9 +615,12 @@ I also considered a server-side version, with a GET form and a LINQ `Where(... C
 - **Entity Framework**
   - How code-first models, `DbSet`s and migrations turn into real tables, and how to check the result in SQL Server Object Explorer.
   - How EF's change tracking works, and why attaching a second object with the same key fails.
+  - How inheritance maps to one table with a `Discriminator` column.
+  - How to build an optional one-to-many relationship, and unlink records before deleting the parent.
 - **MVC request flow**
   - Model binding by name, `Bind` lists to prevent overposting, and `ModelState` for validation.
   - Why delete must happen on a POST, and how route values like `/Details/4` reach an action.
+  - Why the model binder also runs the constructor, and how `TryUpdateModel` with a list of fields protects values that shouldn't change.
 - **CSS**
   - Specificity, and scoping styles to my own classes instead of overriding Bootstrap.
   - Flexbox truncation with `min-width: 0`, CSS grid with `auto-fill`, and positioning overlays.
@@ -404,3 +634,5 @@ I also considered a server-side version, with a GET form and a LINQ `Where(... C
 - **Debugging the environment**
   - Reinstalling and restarting SQL Server LocalDB.
   - Fixing an EF package version mismatch, and reloading the EF tools in Package Manager Console.
+- **Design decisions**
+  - Splitting logic between the model (rules), the controller (saving) and the view (display).
